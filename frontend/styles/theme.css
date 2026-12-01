@@ -1,0 +1,77 @@
+:root {
+  color-scheme: dark;
+}
+
+.stApp {
+  background: #0b1220;
+  color: #e6edf7;
+}
+
+[data-testid="stAppViewContainer"] {
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(35, 75, 135, 0.12), transparent 34%),
+    #0b1220;
+}
+
+[data-testid="stSidebar"] {
+  background: #0e1728;
+  border-right: 1px solid #1d2b42;
+}
+
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
+  color: #a9b8cc;
+}
+
+h1, h2, h3 {
+  color: #f2f6fc;
+  letter-spacing: -0.025em;
+}
+
+[data-testid="stCaptionContainer"] {
+  color: #9aabc1;
+}
+
+[data-testid="stMetric"] {
+  background: #111c2f;
+  border: 1px solid #21324c;
+  border-radius: 12px;
+  padding: 16px 18px;
+}
+
+[data-testid="stMetricLabel"] {
+  color: #9aabc1;
+}
+
+[data-testid="stMetricValue"] {
+  color: #eaf2ff;
+}
+
+.stButton > button,
+.stLinkButton > a {
+  border-radius: 8px;
+  border: 1px solid #3279d5;
+  background: #1d5ca8;
+  color: #ffffff;
+}
+
+.stButton > button:hover,
+.stLinkButton > a:hover {
+  border-color: #69a8ff;
+  background: #246fca;
+  color: #ffffff;
+}
+
+[data-testid="stDataFrame"] {
+  border: 1px solid #21324c;
+  border-radius: 10px;
+}
+
+div[data-testid="stAlert"] {
+  border-radius: 10px;
+}
+
+@media (max-width: 720px) {
+  [data-testid="stMetric"] {
+    padding: 12px;
+  }
+}

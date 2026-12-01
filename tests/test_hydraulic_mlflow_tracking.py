@@ -25,6 +25,7 @@ from src.hydraulic.data import ARCHIVE_SHA256, DATASET_DOI
 from src.hydraulic.mlflow_tracking import (
     DATASET_TAG,
     EXPERIMENT_NAME,
+    initialize_hydraulic_tracking_store,
     log_comparison,
 )
 
@@ -42,6 +43,39 @@ def _metric_set(*, threshold: float) -> dict:
         "cycle_count": 20,
         "decision_threshold": threshold,
     }
+
+
+class HydraulicMlflowInitializationTests(unittest.TestCase):
+    def test_tracking_store_initialization_is_idempotent_and_empty(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project_root = Path(temporary)
+            tracking_uri = "sqlite:///:memory:"
+            first_id = initialize_hydraulic_tracking_store(
+                project_root,
+                tracking_uri=tracking_uri,
+            )
+            second_id = initialize_hydraulic_tracking_store(
+                project_root,
+                tracking_uri=tracking_uri,
+            )
+
+            client = MlflowClient(tracking_uri=tracking_uri)
+            experiment = client.get_experiment_by_name(EXPERIMENT_NAME)
+
+            self.assertEqual(first_id, second_id)
+            self.assertIsNotNone(experiment)
+            self.assertEqual(experiment.experiment_id, first_id)
+            self.assertEqual(
+                experiment.artifact_location,
+                (
+                    project_root / "mlruns" / EXPERIMENT_NAME
+                ).resolve().as_uri(),
+            )
+            self.assertEqual(
+                client.search_runs([first_id], max_results=10),
+                [],
+            )
+            self.assertEqual(client.search_registered_models(), [])
 
 
 class HydraulicMlflowTrackingTests(unittest.TestCase):

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import os
 from pathlib import Path
 from typing import Any
@@ -12,22 +14,27 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from .config import ACTIVE_COMPARISON_ID, ACTIVE_MODEL_FAMILY, DECISION_THRESHOLD
 from .data import FEATURE_STATISTICS, PHYSICAL_SENSOR_NAMES, feature_name
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODEL_PATH = (
     PROJECT_ROOT
-    / "models/hydraulic/comparisons/"
-    / "hydraulic-compare-20261021-2104d/random_forest.joblib"
+    / "models"
+    / "hydraulic"
+    / "comparisons"
+    / ACTIVE_COMPARISON_ID
+    / f"{ACTIVE_MODEL_FAMILY}.joblib"
 )
 MODEL_PATH = Path(os.getenv("HYDRAULIC_MODEL_PATH", str(DEFAULT_MODEL_PATH)))
-DECISION_THRESHOLD = 0.13628977735799333
 
 FEATURE_NAMES = [
     feature_name(sensor, statistic)
     for sensor in PHYSICAL_SENSOR_NAMES
     for statistic in FEATURE_STATISTICS
 ]
+
+logger = logging.getLogger(__name__)
 
 
 class PredictionRequest(BaseModel):
@@ -77,6 +84,27 @@ try:
 except (FileNotFoundError, ValueError, OSError) as exc:
     model = None
     model_error = str(exc)
+    logger.error(
+        json.dumps(
+            {
+                "event": "hydraulic_model_load_failed",
+                "model_path": str(MODEL_PATH),
+                "error_type": type(exc).__name__,
+                "error": str(exc),
+            },
+            sort_keys=True,
+        )
+    )
+else:
+    logger.info(
+        json.dumps(
+            {
+                "event": "hydraulic_model_loaded",
+                "model_path": str(MODEL_PATH),
+            },
+            sort_keys=True,
+        )
+    )
 
 
 @app.get("/health")

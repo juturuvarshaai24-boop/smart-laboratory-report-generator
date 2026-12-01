@@ -36,6 +36,13 @@ CANONICAL_UNITS: frozenset[str] = frozenset(
         "kW",
         "l/min",
         "mm/s",
+        "NTU",
+        "mg/L",
+        "µS/cm",
+        "mg/kg",
+        "g/kg",
+        "g/L",
+        "mol/L",
         "",
     }
 )
@@ -56,6 +63,13 @@ UNIT_ALIASES: dict[str, str] = {
     "seconds": "s",
     "second": "s",
     "sec": "s",
+    "us/cm": "µS/cm",
+    "µs/cm": "µS/cm",
+    "unitless": "",
+    "ntu": "NTU",
+    "mg/l": "mg/L",
+    "g/l": "g/L",
+    "mol/l": "mol/L",
 }
 
 

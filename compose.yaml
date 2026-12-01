@@ -1,0 +1,83 @@
+name: smart-laboratory
+
+services:
+  api:
+    image: smart-laboratory-api:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    init: true
+    command:
+      - uvicorn
+      - src.hydraulic.api:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --log-level
+      - ${LOG_LEVEL:-info}
+    environment:
+      HYDRAULIC_MODEL_PATH: ${HYDRAULIC_MODEL_PATH:-/app/models/hydraulic/comparisons/hydraulic-compare-20261021-2104d/random_forest.joblib}
+    ports:
+      - "${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  frontend:
+    image: smart-laboratory-frontend:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: frontend
+    command:
+      - sh
+      - -c
+      - >-
+        python -m frontend.mlflow_init &&
+        exec streamlit run frontend/app.py --server.address=0.0.0.0
+        --server.port=8501 --server.headless=true
+        --browser.gatherUsageStats=false
+    init: true
+    environment:
+      HYDRAULIC_API_BASE_URL: ${HYDRAULIC_API_BASE_URL:-http://api:8000}
+      HYDRAULIC_API_TIMEOUT_SECONDS: ${HYDRAULIC_API_TIMEOUT_SECONDS:-5}
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-sqlite:////app/mlflow-data/mlflow.db}
+      MLFLOW_HTTP_REQUEST_TIMEOUT: ${MLFLOW_HTTP_REQUEST_TIMEOUT:-5}
+      MLFLOW_HTTP_REQUEST_MAX_RETRIES: ${MLFLOW_HTTP_REQUEST_MAX_RETRIES:-1}
+      MLFLOW_HTTP_REQUEST_BACKOFF_FACTOR: ${MLFLOW_HTTP_REQUEST_BACKOFF_FACTOR:-1}
+      LAB_REPORT_STORAGE_DIR: /app/reports/generated
+      LAB_MODEL_BACKEND: ${LAB_MODEL_BACKEND:-mock}
+    ports:
+      - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-8501}:8501"
+    volumes:
+      - reports-data:/app/reports
+      - mlflow-data:/app/mlflow-data
+      - mlflow-artifacts:/app/mlruns
+      - "${HYDRAULIC_DATA_DIR:-./data/inspection/uci-hydraulic-condition-monitoring/extracted}:/app/data/inspection/uci-hydraulic-condition-monitoring/extracted:ro"
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  reports-data:
+  mlflow-data:
+  mlflow-artifacts:

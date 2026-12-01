@@ -76,6 +76,23 @@ def _get_or_create_experiment(
     )
 
 
+def initialize_hydraulic_tracking_store(
+    project_root: Path,
+    *,
+    tracking_uri: str | None = None,
+) -> str:
+    """Idempotently ensure the hydraulic experiment exists, without logging runs."""
+    uri = resolve_tracking_uri(project_root, tracking_uri)
+
+    try:
+        client = MlflowClient(tracking_uri=uri)
+        return _get_or_create_experiment(client, project_root)
+    except (MlflowException, SQLAlchemyError, OSError) as exc:
+        raise RuntimeError(
+            f"Could not initialize the hydraulic MLflow experiment: {exc}"
+        ) from exc
+
+
 def _read_comparison(
     project_root: Path,
     comparison_id: str,

@@ -1,4 +1,4 @@
-[![CI](https://github.com/jaggu1873/smart-laboratory-report-generator/actions/workflows/ci.yml/badge.svg)](https://github.com/jaggu1873/smart-laboratory-report-generator/actions/workflows/ci.yml)
+[![CI](https://github.com/juturuvarshaai24-boop/smart-laboratory-report-generator/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/juturuvarshaai24-boop/smart-laboratory-report-generator/actions/workflows/ci-cd.yml)
 
 # Smart Laboratory Report Generator
 
@@ -14,6 +14,10 @@ generation.
 This README distinguishes the verified Phase 1 MLOps implementation from
 future AI/report-generation work. Course-specific approval of the selected
 dataset is not asserted here.
+
+The active deployed inference service detects hydraulic pump leakage from
+cycle-level sensor features. It is implemented separately from the retained
+laboratory report foundation and legacy Wine Quality workflow described below.
 
 ## Problem Statement
 
@@ -43,15 +47,15 @@ manual, error-prone, and hard to reproduce. There is a need for a system that:
 
 ## Run the Project Locally
 
-This repository currently provides a command-line Python workflow, not a
-graphical application. Use Python 3.10, the version exercised by CI and the
-pinned dependencies. From Windows PowerShell:
+The repository provides command-line workflows, a multi-page Streamlit
+frontend, a FastAPI inference service, and hydraulic MLOps monitoring. Use
+Python 3.12, the version configured by the active CI workflow, with the pinned
+project dependencies. From Windows PowerShell:
 
 ```powershell
-git clone https://github.com/jaggu1873/smart-laboratory-report-generator.git
+git clone https://github.com/juturuvarshaai24-boop/smart-laboratory-report-generator.git
 cd smart-laboratory-report-generator
-git switch feature/gas-sensor-migration
-py -3.10 -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
@@ -117,11 +121,232 @@ Run the project tests and hydraulic compilation check:
 
 If the pipeline reports a missing `profile.txt` or sensor matrix, run the
 dataset setup command again and confirm the download completed. If
-`py -3.10` is unavailable, install Python 3.10 and enable the Python launcher.
+`py -3.12` is unavailable, install Python 3.12 and enable the Python launcher.
 You may activate the environment with `.\.venv\Scripts\Activate.ps1` to use
 short `python` and `mlflow` commands. The deterministic mock report backend
 works offline without an API key or paid service; hydraulic reports use the
 saved sklearn pipeline.
+
+## Streamlit Frontend
+
+The Streamlit app provides an overview, laboratory report generation and
+history, and MLOps navigation. The report form reuses the existing
+`model.preprocessing`, `LabReportGenerator`, schemas, and deterministic
+validator. It does not retrain or directly load hydraulic models. The
+overview reads health and model information from the configured FastAPI
+service and experiment/registry metadata from MLflow.
+
+The MLOps overview separates live FastAPI health and request timing from
+stored MLflow run/registry metadata and retrospective evaluation results.
+Performance, data-drift, and concept-drift summaries appear only after those
+analyses have been run in the current Streamlit session; synthetic results are
+identified as demonstrations. The API does not expose a serving artifact
+digest/version, so the dashboard does not claim that a registry alias or
+repository-default model is the version running in a remote process. The
+Governance page supports local approval requests, review states, and
+application-level deployment authorization while keeping approval separate
+from deployment. It verifies the local governance and promotion/rollback audit
+chains; this single-user workflow does not provide authenticated identity,
+enterprise access controls, or production deployment.
+See [model governance](docs/model_governance.md) for workflow, privacy, and
+audit limitations.
+
+Install the frontend dependencies in the project environment:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-api.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-frontend.txt
+```
+
+In the first PowerShell window, start the existing FastAPI backend:
+
+```powershell
+$env:HYDRAULIC_API_BASE_URL = "http://127.0.0.1:8000"
+.\.venv\Scripts\python.exe -m uvicorn src.hydraulic.api:app --host 127.0.0.1 --port 8000
+```
+
+In a second PowerShell window, from the repository root, start Streamlit:
+
+```powershell
+$env:HYDRAULIC_API_BASE_URL = "http://127.0.0.1:8000"
+.\.venv\Scripts\python.exe -m streamlit run frontend\app.py
+```
+
+`HYDRAULIC_API_BASE_URL` defaults to `http://127.0.0.1:8000`;
+`HYDRAULIC_API_TIMEOUT_SECONDS` defaults to 5 seconds. MLflow metadata is read
+from `MLFLOW_TRACKING_URI` when set, otherwise from the repository-local
+`mlflow.db`. A deployed frontend and backend need a shared MLflow tracking
+store; the local SQLite file is for development only.
+
+The report form supports Water Quality Testing, Soil Testing, Chemical Testing,
+and Food Quality Testing. Each domain has its own field and unit configuration;
+the listed fields are optional examples, not mandatory values or universal
+scientific standards. Add or change sourced reference ranges in
+`frontend/reporting/domains.py`; no ranges or pass/fail rules are enabled by
+default. A range must include its unit and source, and comparisons are
+informational rather than certifications.
+
+The form uses the existing report generator with its deterministic mock
+backend by default. Measurement values are operator-supplied and labeled
+measured or calculated. Reports distinguish these values from generated
+narrative, which is not experimental evidence. Review the report preview before
+explicitly saving it and creating its PDF. Materials, methods, preparer and
+reviewer are shown as “Not provided” when omitted; the reviewer field does not
+represent an approval or certification. Charts are omitted unless the input
+contains data suitable for a scientifically meaningful comparison. No
+domain-specific interpretation rules or hydraulic pump inference are applied.
+
+The **ML Monitoring** page also includes retrospective hydraulic model
+performance evaluation. It recomputes metrics from the saved Random Forest and
+the fixed, labelled UCI test partition, compares the documented 0.50 threshold
+with the validation-selected API threshold, and can display existing MLflow
+comparison runs. These are historical benchmark results, not live production
+monitoring. See the [hydraulic performance monitoring guide](docs/hydraulic_performance.md)
+for metric definitions, threshold policy, provenance, and limitations.
+
+Reports are stored beneath `reports/generated/`: metadata and structured
+report data in `report_history.sqlite3`, and PDFs in `pdfs/<report-id>.pdf`.
+Override the storage root with `LAB_REPORT_STORAGE_DIR` when needed. This is
+local, single-instance development storage; it is not user-scoped and should
+be replaced with shared, access-controlled storage before multi-user
+production deployment. The history page can filter by report ID and sample ID,
+show saved details, and download the saved PDF. Existing SQLite rows and their
+PDFs remain readable; older reports are displayed as general/legacy reports.
+
+Sprint 3.1 adds an offline hydraulic input-drift demonstration to the
+monitoring page. It compares the verified UCI training partition with a
+retrospective chronological benchmark or a clearly labelled synthetic
+controlled-shift variant; it does not collect production inference telemetry.
+See [hydraulic drift monitoring](docs/hydraulic_drift.md) for the method,
+provenance and statistical limitations. Registry promotion, authentication,
+application audit-event storage and live production drift monitoring are not
+implemented.
+
+Sprint 3.3 adds a separate, read-only hydraulic concept-drift analysis. It
+compares two chronological windows from the held-out test partition and
+demonstrates a controlled synthetic label-relationship shift without changing
+features or global label prevalence. The retrospective conclusion is
+intentionally inconclusive given the single-rig, autocorrelated benchmark.
+See [hydraulic concept-drift analysis](docs/hydraulic_concept_drift.md) for
+methodology, provenance, limitations and verification instructions.
+
+The Model Registry page also displays actual hydraulic MLflow versions,
+compares only compatible saved held-out evaluations, and supports confirmed
+MLflow `champion` alias promotion/rollback with a local hash-chained audit
+history. Alias changes do not change the fixed FastAPI model path or threshold;
+the current API response does not expose a serving artifact digest or version,
+so a remote deployment cannot be verified from registry state alone. See
+[hydraulic model versioning](docs/hydraulic_model_versioning.md).
+
+## CI/CD and Deployment
+
+The GitHub Actions workflow at
+[.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml) installs the API
+and frontend dependencies, runs Ruff, compiles the Python packages, executes
+the unit tests, builds the Docker API image, and checks its health and model
+information endpoints. It runs for pull requests targeting `main` and pushes
+to `main`. A push to `main` also triggers the existing Render deployment and
+health check; configure the `RENDER_DEPLOY_HOOK_URL` and
+`RENDER_SERVICE_URL` repository secrets for that job. The workflow does not
+publish a container image to GHCR.
+
+## Docker Compose: API and Laboratory Dashboard
+
+The repository also provides a local Docker Compose deployment for the
+existing FastAPI and Streamlit applications. It preserves reports, PDFs,
+governance records, and the container-local MLflow store in named volumes.
+The audited hydraulic dataset is mounted read-only from the host for
+retrospective monitoring.
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build -d
+docker compose ps
+Invoke-RestMethod http://127.0.0.1:8000/health
+```
+
+Open `http://127.0.0.1:8501` for the dashboard. See
+[Docker Compose deployment](docs/docker_deployment.md) for configuration,
+volume retention, troubleshooting, and the limitation that the existing
+Windows-path MLflow artifact store is not automatically migrated into the
+container-local SQLite store.
+
+## Hydraulic Leakage API: Docker and Render
+
+The hydraulic API is a FastAPI application in `src/hydraulic/api.py`. It loads
+the saved Random Forest comparison artifact
+`models/hydraulic/comparisons/hydraulic-compare-20261021-2104d/random_forest.joblib`;
+it does not train a model or query MLflow/W&B at request time. The request
+contains 112 engineered features: eight summaries for each of 14 physical
+sensor channels. The positive class (`1`) means pump leakage present (original
+pump grades 1 or 2); class `0` means no pump leakage. The reported probability
+is an uncalibrated model score, not calibrated confidence. The API expects the
+cycle summaries to be pre-engineered; it does not accept raw sensor matrices
+or calculate summaries from raw traces.
+
+### API endpoints
+
+| Method and path | Purpose |
+|---|---|
+| `GET /health` | Confirms the model is loaded; returns HTTP 503 if it is unavailable. |
+| `GET /model-info` | Returns the model family, feature count, decision threshold, and class meanings. |
+| `POST /predict` | Predicts leakage from a JSON body containing all 112 named numeric features. |
+| `GET /docs` | Opens the interactive OpenAPI/Swagger documentation. |
+
+`/predict` returns `prediction`, `result`, `leakage_probability`, and
+`decision_threshold`. Missing or unexpected features and non-finite values are
+rejected with HTTP 422. The deployed model currently uses a decision threshold
+of `0.13628977735799333`; `/model-info` returns the active value.
+
+### Run the API with Docker
+
+From the repository root, build and run the API image. The Dockerfile installs
+the API-only requirements, copies the saved Random Forest artifact into the
+image, runs as a non-root user, and defines a `/health` container health check.
+
+```powershell
+docker build -t hydraulic-leakage-api .
+docker run --rm -p 8000:8000 hydraulic-leakage-api
+```
+
+In another PowerShell window, check the local endpoints and try both saved
+prediction request examples. Each request file contains the required
+`{"features": {...}}` body with 112 features.
+
+```powershell
+$BaseUrl = "http://localhost:8000"
+Invoke-RestMethod -Uri "$BaseUrl/health"
+Invoke-RestMethod -Uri "$BaseUrl/model-info"
+Invoke-RestMethod -Uri "$BaseUrl/predict" -Method Post `
+  -ContentType "application/json" -InFile ".\hydraulic_test_request.json"
+Invoke-RestMethod -Uri "$BaseUrl/predict" -Method Post `
+  -ContentType "application/json" -InFile ".\hydraulic_positive_test_request.json"
+```
+
+### Test the deployed Render service
+
+The deployed service is available at
+[https://smart-laboratory-report-generator.onrender.com](https://smart-laboratory-report-generator.onrender.com);
+interactive API documentation is at
+[https://smart-laboratory-report-generator.onrender.com/docs](https://smart-laboratory-report-generator.onrender.com/docs).
+Use the same checks and request examples against Render by changing the base
+URL:
+
+```powershell
+$BaseUrl = "https://smart-laboratory-report-generator.onrender.com"
+Invoke-RestMethod -Uri "$BaseUrl/health"
+Invoke-RestMethod -Uri "$BaseUrl/model-info"
+Invoke-RestMethod -Uri "$BaseUrl/predict" -Method Post `
+  -ContentType "application/json" -InFile ".\hydraulic_test_request.json"
+Invoke-RestMethod -Uri "$BaseUrl/predict" -Method Post `
+  -ContentType "application/json" -InFile ".\hydraulic_positive_test_request.json"
+```
+
+The repository does not contain a `render.yaml`; Render service configuration
+is managed outside this repository. The workflow only triggers and checks the
+existing Render service; its build and start settings are not inferred from
+the local Docker configuration.
 
 ## Legacy Wine Quality Workflow
 
@@ -145,7 +370,7 @@ src/                            DVC prepare, feature, train, and evaluate script
 models/                         selected sklearn model and run metadata
 metrics/                        final evaluation metrics
 scripts/demo_report.py          validated sklearn report example
-.github/workflows/ci.yml         test, lint, and source-compilation jobs
+.github/workflows/ci-cd.yml      CI checks, Docker API validation, Render trigger
 params.yaml                    legacy Wine data, split, and model parameters
 requirements.txt               pinned Phase 1 dependencies
 model/                         existing deterministic report-generator package
@@ -319,6 +544,31 @@ results separately from the locked chronological test results. See the
 [hydraulic MLflow guide](docs/hydraulic_mlflow.md) for URI configuration,
 comparison logging, run inspection, and local database setup.
 
+The tracked comparison selected the Random Forest candidate. The verified
+MLflow Registry entry is `hydraulic-pump-leakage-classifier`, version 1, in
+`READY` status. This registry record documents the selected model; the
+deployed API currently loads the saved `.joblib` artifact directly rather than
+loading a model from the registry.
+
+### Weights & Biases comparison tracking
+
+The optional tracker in `src/hydraulic/wandb_tracking.py` logs metrics and
+comparison metadata from saved results; it does not train models. The
+W&B workspace has four logged model-comparison runs, one for each candidate
+family: majority Dummy, Logistic Regression, Random Forest, and
+HistGradientBoosting. The default W&B project is
+`hydraulic-condition-monitoring`; runs share the comparison ID as their group
+and include dataset provenance, model configuration, and split-specific
+metrics. MLflow remains the primary tracker and maintains the model registry.
+
+The W&B SDK is optional and is not included in `requirements.txt`. For future
+logging, install it in the development environment and authenticate with
+`wandb login` or the `WANDB_API_KEY` environment variable. Never put an API
+key in source code, request fixtures, or committed configuration. The W&B
+tracking function is separate from the comparison CLI, and calling it again
+for the already logged comparison creates another set of runs; do not repeat
+it unless duplicate/retry runs are intended.
+
 ### Quick start (current foundation)
 
 ```python
@@ -450,7 +700,7 @@ Smart-Laboratory-Report-Generator/
 ├── metrics/                 # legacy and hydraulic evaluation metrics
 ├── reports/figures/         # EDA and evaluation plots
 ├── scripts/                 # Runnable demos
-├── .github/workflows/       # CI jobs
+├── .github/workflows/       # CI checks, Docker API validation, Render trigger
 ├── params.yaml
 ├── dvc.yaml
 ├── dvc.lock
@@ -486,11 +736,29 @@ Reproducibility is a core objective and is being established incrementally:
 - **Environment isolation** — Phase 1 dependencies are pinned in
   `requirements.txt`; the default report backend remains dependency-free.
 
+## Submission Checklist
+
+- [ ] **GitHub:** Review `git status` and include the intended source,
+  configuration, documentation, and tests. Do not stage local databases,
+  secrets, Docker volumes, generated reports, or model binaries.
+- [ ] **Render:** Confirm `/health`, `/model-info`, `/predict` for both saved
+  examples, and `/docs` are reachable at the deployed URL.
+- [ ] **MLflow:** Confirm the `hydraulic-condition-monitoring` experiment and
+  registered `hydraulic-pump-leakage-classifier` version 1 (`READY`) are
+  visible in the tracking/registry UI.
+- [ ] **W&B:** Confirm the four comparison runs are visible in the
+  `hydraulic-condition-monitoring` project and grouped by comparison ID.
+- [ ] **Testing:** Run the documented unit tests and, if submitting the
+  container, rebuild and exercise the Docker API endpoints.
+- [ ] **Screenshots:** Capture the GitHub repository/CI result, Render API
+  checks and docs, MLflow experiment and registry entry, and W&B comparison
+  runs. Keep credentials and environment-variable values out of screenshots.
+
 ## Technology Stack
 
 **Implemented today**
 
-- Python 3.10 (documented and exercised by CI)
+- Python 3.12 (configured by the active CI workflow)
 - Standard-library default model foundation, plus optional sklearn backend
 - `unittest` for testing
 - Git / GitHub for version control
