@@ -151,7 +151,8 @@ best-ranked candidate without claiming independent-run generalization.
 
 ## Environment and commands
 
-Use Python 3.10 and install the pinned dependencies from `requirements.txt`.
+Use Python 3.12, matching the active CI workflow, and install the pinned
+dependencies from `requirements.txt`.
 The dataset setup script uses only the Python standard library. Run it once
 from the repository root to download the archive, verify its SHA-256 and ZIP
 contents, and create the extraction in the expected directory:

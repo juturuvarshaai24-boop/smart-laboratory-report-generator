@@ -126,6 +126,7 @@ models/hydraulic/runs/
 metrics/hydraulic/runs/
 metrics/hydraulic/audits/
 reports/hydraulic/runs/
+reports/generated/
 
 # Local DVC cache and filesystem storage
 .dvc/cache/

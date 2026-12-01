@@ -61,7 +61,7 @@ class MockModelBackend(ModelBackend):
             return experiment.title
 
         if section == SectionName.OBJECTIVE:
-            return f"The objective of this experiment is to {experiment.objective}."
+            return f"The objective of this report is to {experiment.objective}."
 
         if section == SectionName.MATERIALS:
             if not experiment.materials:

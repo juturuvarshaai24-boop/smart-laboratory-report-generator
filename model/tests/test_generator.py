@@ -50,6 +50,18 @@ class GeneratorTests(unittest.TestCase):
         self.assertIn("temperature", results.content)
         self.assertIn("99.8", results.content)
 
+    def test_objective_is_framed_as_report_purpose(self) -> None:
+        report = self.generator.generate(self.raw)
+        objective = report.get_section(SectionName.OBJECTIVE)
+
+        self.assertIsNotNone(objective)
+        assert objective is not None
+        self.assertEqual(
+            objective.content,
+            "The objective of this report is to determine the boiling point "
+            "of water at sea level.",
+        )
+
     def test_measurements_carried_through(self) -> None:
         report = self.generator.generate(self.raw)
         self.assertEqual(len(report.measurements), 2)
